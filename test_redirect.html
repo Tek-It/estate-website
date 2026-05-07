@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Redirect</title>
+</head>
+<body>
+    <h1>Test Page</h1>
+    <button onclick="testLogin()">Test Login</button>
+    <div id="result"></div>
+    
+    <script>
+    async function testLogin() {
+        const response = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+                email: 'admin@homefinder.com', 
+                password: 'admin123' 
+            })
+        });
+        
+        const result = await response.json();
+        document.getElementById('result').innerHTML = JSON.stringify(result);
+        
+        if (result.success) {
+            alert('Login successful! Redirecting...');
+            window.location.href = '/dashboard';
+        }
+    }
+    </script>
+</body>
+</html>

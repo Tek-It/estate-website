@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-5">
+        <div class="card">
+            <div class="card-header bg-primary text-white text-center">
+                <h4 class="mb-0"><i class="fas fa-user-plus"></i> Register</h4>
+            </div>
+            <div class="card-body">
+                <div id="alertMessage"></div>
+                <form id="registerForm">
+                    <div class="mb-3">
+                        <label class="form-label">Email Address</label>
+                        <input type="email" class="form-control" id="email" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Password</label>
+                        <input type="password" class="form-control" id="password" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Role</label>
+                        <select class="form-control" id="role">
+                            <option value="User">User</option>
+                            <option value="Admin">Admin</option>
+                            <option value="Supervisor">Supervisor</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-check"></i> Register
+                    </button>
+                </form>
+                <hr>
+                <p class="text-center mb-0">
+                    Already have an account? <a href="/login">Login here</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+$('#registerForm').on('submit', async function(e) {
+    e.preventDefault();
+    
+    const data = {
+        email: $('#email').val(),
+        password: $('#password').val(),
+        role: $('#role').val()
+    };
+    
+    try {
+        const response = await fetch('/api/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            $('#alertMessage').html(`
+                <div class="alert alert-success">${result.message} <a href="/login">Login here</a></div>
+            `);
+            $('#registerForm')[0].reset();
+        } else {
+            $('#alertMessage').html(`
+                <div class="alert alert-danger">${result.message}</div>
+            `);
+        }
+    } catch (error) {
+        $('#alertMessage').html(`
+            <div class="alert alert-danger">Registration failed</div>
+        `);
+    }
+});
+</script>
+{% endblock %}

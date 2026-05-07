@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header bg-primary text-white">
+        <h4 class="mb-0"><i class="fas fa-chart-line"></i> Supervisor Dashboard</h4>
+    </div>
+    <div class="card-body">
+        <ul class="nav nav-tabs" id="supervisorTab" role="tablist">
+            <li class="nav-item">
+                <a class="nav-link active" data-bs-toggle="tab" href="#reports">
+                    <i class="fas fa-chart-bar"></i> Monthly Reports
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-bs-toggle="tab" href="#logs">
+                    <i class="fas fa-history"></i> Activity Logs
+                </a>
+            </li>
+        </ul>
+        
+        <div class="tab-content mt-3">
+            <!-- Reports Tab -->
+            <div class="tab-pane fade show active" id="reports">
+                <div class="card">
+                    <div class="card-body">
+                        <h5>Generate Monthly Report</h5>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <label>Year</label>
+                                <input type="number" class="form-control" id="reportYear" value="2025">
+                            </div>
+                            <div class="col-md-4">
+                                <label>Month</label>
+                                <select class="form-control" id="reportMonth">
+                                    <option value="1">January</option>
+                                    <option value="2">February</option>
+                                    <option value="3">March</option>
+                                    <option value="4">April</option>
+                                    <option value="5">May</option>
+                                    <option value="6">June</option>
+                                    <option value="7">July</option>
+                                    <option value="8">August</option>
+                                    <option value="9">September</option>
+                                    <option value="10">October</option>
+                                    <option value="11">November</option>
+                                    <option value="12">December</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label>&nbsp;</label>
+                                <button class="btn btn-primary d-block" onclick="generateReport()">
+                                    <i class="fas fa-file-alt"></i> Generate Report
+                                </button>
+                            </div>
+                        </div>
+                        <div id="reportResults" class="mt-4"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Logs Tab -->
+            <div class="tab-pane fade" id="logs">
+                <div id="logsList"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+async function generateReport() {
+    const year = $('#reportYear').val();
+    const month = $('#reportMonth').val();
+    
+    $('#reportResults').html('<div class="text-center"><i class="fas fa-spinner fa-spin"></i> Generating report...</div>');
+    
+    try {
+        const response = await fetch('/api/supervisor/report', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ year: parseInt(year), month: parseInt(month) })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            const report = result.report;
+            let html = `
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <i class="fas fa-question-circle fa-2x text-primary"></i>
+                            <div class="stat-number">${report.total_inquiries}</div>
+                            <div>Total Inquiries</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <i class="fas fa-heart fa-2x text-danger"></i>
+                            <div class="stat-number">${report.users_with_favourites}</div>
+                            <div>Users with Favourites</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <i class="fas fa-save fa-2x text-success"></i>
+                            <div class="stat-number">${report.total_saved_properties}</div>
+                            <div>Properties Saved</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <i class="fas fa-user-plus fa-2x text-warning"></i>
+                            <div class="stat-number">${report.new_users}</div>
+                            <div>New Users</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row mt-4">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6>Search Trends by Property Type</h6>
+                            </div>
+                            <div class="card-body">
+                                <ul class="list-group">
+                                    ${report.search_trends.map(trend => `
+                                        <li class="list-group-item d-flex justify-content-between">
+                                            ${trend.PropertyType}
+                                            <span class="badge bg-primary rounded-pill">${trend.count} inquiries</span>
+                                        </li>
+                                    `).join('')}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6>Top Locations</h6>
+                            </div>
+                            <div class="card-body">
+                                <ul class="list-group">
+                                    ${report.top_locations.map(loc => `
+                                        <li class="list-group-item d-flex justify-content-between">
+                                            ${loc.Location}
+                                            <span class="badge bg-success rounded-pill">${loc.count} interests</span>
+                                        </li>
+                                    `).join('')}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            $('#reportResults').html(html);
+        } else {
+            $('#reportResults').html(`<div class="alert alert-danger">${result.message}</div>`);
+        }
+    } catch (error) {
+        $('#reportResults').html(`<div class="alert alert-danger">Failed to generate report</div>`);
+    }
+}
+
+async function loadLogs() {
+    try {
+        const response = await fetch('/api/supervisor/logs');
+        const result = await response.json();
+        
+        if (result.success && result.logs.length > 0) {
+            let html = '<div class="table-responsive"><table class="table table-striped">';
+            html += '<thead><tr><th>User ID</th><th>Action</th><th>Details</th><th>Timestamp</th></tr></thead><tbody>';
+            
+            result.logs.forEach(log => {
+                html += `
+                    <tr>
+                        <td>${log.UserID || 'System'}</td>
+                        <td>${escapeHtml(log.Action)}</td>
+                        <td>${escapeHtml(log.Details)}</td>
+                        <td>${log.Timestamp}</td>
+                    </tr>
+                `;
+            });
+            html += '</tbody></table></div>';
+            $('#logsList').html(html);
+        } else {
+            $('#logsList').html('<div class="alert alert-info">No logs found</div>');
+        }
+    } catch (error) {
+        console.error('Failed to load logs:', error);
+    }
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    return text.replace(/[&<>]/g, function(m) {
+        if (m === '&') return '&amp;';
+        if (m === '<') return '&lt;';
+        if (m === '>') return '&gt;';
+        return m;
+    });
+}
+
+$(document).ready(function() {
+    loadLogs();
+});
+</script>
+{% endblock %}

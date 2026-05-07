@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - HomeFinder</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .property-card {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .status-badge {
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+        }
+        .status-available {
+            background: #d4edda;
+            color: #155724;
+        }
+        .status-unavailable {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container">
+            <span class="navbar-brand"><i class="fas fa-user-shield"></i> HomeFinder - Admin Portal</span>
+            <div>
+                <span class="text-light me-3"><i class="fas fa-user"></i> {{ session.email }}</span>
+                <a href="/logout" class="btn btn-outline-light btn-sm"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div id="alertMessage"></div>
+        
+        <ul class="nav nav-tabs" id="adminTab" role="tablist">
+            <li class="nav-item">
+                <a class="nav-link active" data-bs-toggle="tab" href="#properties">
+                    <i class="fas fa-building"></i> Manage Properties
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-bs-toggle="tab" href="#addProperty">
+                    <i class="fas fa-plus"></i> Add Property
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-bs-toggle="tab" href="#users">
+                    <i class="fas fa-users"></i> Manage Users
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" data-bs-toggle="tab" href="#bookings">
+                    <i class="fas fa-calendar"></i> All Bookings
+                </a>
+            </li>
+        </ul>
+
+        <div class="tab-content mt-3">
+            <!-- Manage Properties Tab -->
+            <div class="tab-pane fade show active" id="properties">
+                <div id="propertiesList"></div>
+            </div>
+
+            <!-- Add Property Tab -->
+            <div class="tab-pane fade" id="addProperty">
+                <div class="card">
+                    <div class="card-body">
+                        <h5><i class="fas fa-plus-circle"></i> Add New Property</h5>
+                        <form id="addPropertyForm">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label>Title</label>
+                                    <input type="text" class="form-control" id="title" required>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label>Property Type</label>
+                                    <select class="form-control" id="propType" required>
+                                        <option value="Residential">Residential</option>
+                                        <option value="Commercial">Commercial</option>
+                                        <option value="Rental">Rental</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label>Location</label>
+                                    <input type="text" class="form-control" id="location" required>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label>Price (£)</label>
+                                    <input type="number" class="form-control" id="price" required>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label>Bedrooms</label>
+                                    <input type="number" class="form-control" id="bedrooms" required>
+                                </div>
+                                <div class="col-md-12 mb-3">
+                                    <label>Amenities</label>
+                                    <input type="text" class="form-control" id="amenities" placeholder="Parking, Gym, Pool, WiFi">
+                                </div>
+                                <div class="col-12">
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-save"></i> Add Property
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Manage Users Tab -->
+            <div class="tab-pane fade" id="users">
+                <div id="usersList"></div>
+            </div>
+
+            <!-- All Bookings Tab -->
+            <div class="tab-pane fade" id="bookings">
+                <div id="bookingsList"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+    async function loadProperties() {
+        try {
+            const response = await fetch('/api/admin/properties/all');
+            const result = await response.json();
+            
+            if (result.success && result.properties.length > 0) {
+                let html = '<div class="table-responsive"><table class="table table-striped">';
+                html += '<thead><tr><th>ID</th><th>Title</th><th>Location</th><th>Price</th><th>Status</th><th>Type</th><th>Actions</th></tr></thead><tbody>';
+                
+                result.properties.forEach(prop => {
+                    const statusClass = prop.available ? 'status-available' : 'status-unavailable';
+                    const statusText = prop.available ? 'Available' : 'Unavailable';
+                    html += `
+                        <tr>
+                            <td>${prop.id}</td>
+                            <td>${escapeHtml(prop.title)}</td>
+                            <td>${escapeHtml(prop.location)}</td>
+                            <td>£${prop.price.toLocaleString()}</td>
+                            <td><span class="status-badge ${statusClass}">${statusText}</span></td>
+                            <td>${prop.type}</td>
+                            <td>
+                                <button class="btn btn-warning btn-sm" onclick="editProperty(${prop.id})">
+                                    <i class="fas fa-edit"></i> Edit
+                                </button>
+                                ${prop.available ? 
+                                    `<button class="btn btn-danger btn-sm" onclick="deleteProperty(${prop.id})">
+                                        <i class="fas fa-trash"></i> Delete
+                                    </button>` :
+                                    `<button class="btn btn-success btn-sm" onclick="restoreProperty(${prop.id})">
+                                        <i class="fas fa-undo"></i> Restore
+                                    </button>`
+                                }
+                            </td>
+                        </tr>
+                    `;
+                });
+                html += '</tbody></table></div>';
+                $('#propertiesList').html(html);
+            } else {
+                $('#propertiesList').html('<div class="alert alert-info">No properties found</div>');
+            }
+        } catch (error) {
+            console.error('Failed to load properties:', error);
+        }
+    }
+
+    $('#addPropertyForm').on('submit', async function(e) {
+        e.preventDefault();
+        
+        const data = {
+            title: $('#title').val(),
+            property_type: $('#propType').val(),
+            location: $('#location').val(),
+            price: parseFloat($('#price').val()),
+            bedrooms: parseInt($('#bedrooms').val()),
+            amenities: $('#amenities').val()
+        };
+        
+        try {
+            const response = await fetch('/api/admin/properties/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            
+            const result = await response.json();
+            if (result.success) {
+                showAlert('success', result.message);
+                $('#addPropertyForm')[0].reset();
+                loadProperties();
+            } else {
+                showAlert('danger', result.message);
+            }
+        } catch (error) {
+            showAlert('danger', 'Failed to add property');
+        }
+    });
+
+    async function deleteProperty(propertyId) {
+        if (!confirm('Are you sure you want to delete this property?')) return;
+        
+        try {
+            const response = await fetch('/api/admin/properties/delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ property_id: propertyId })
+            });
+            
+            const result = await response.json();
+            if (result.success) {
+                showAlert('success', result.message);
+                loadProperties();
+            }
+        } catch (error) {
+            showAlert('danger', 'Failed to delete property');
+        }
+    }
+
+    async function restoreProperty(propertyId) {
+        try {
+            const response = await fetch('/api/admin/properties/restore', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ property_id: propertyId })
+            });
+            
+            const result = await response.json();
+            if (result.success) {
+                showAlert('success', result.message);
+                loadProperties();
+            }
+        } catch (error) {
+            showAlert('danger', 'Failed to restore property');
+        }
+    }
+
+    function editProperty(propertyId) {
+        const newTitle = prompt('Enter new title:');
+        if (newTitle) {
+            updateProperty(propertyId, 'Title', newTitle);
+        }
+    }
+
+    async function updateProperty(propertyId, field, value) {
+        const data = { property_id: propertyId };
+        data[field] = value;
+        
+        try {
+            const response = await fetch('/api/admin/properties/update', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            
+            const result = await response.json();
+            if (result.success) {
+                showAlert('success', result.message);
+                loadProperties();
+            }
+        } catch (error) {
+            showAlert('danger', 'Failed to update property');
+        }
+    }
+
+    async function loadUsers() {
+        try {
+            const response = await fetch('/api/admin/users');
+            const result = await response.json();
+            
+            if (result.success && result.users.length > 0) {
+                let html = '<div class="table-responsive"><table class="table table-striped">';
+                html += '<thead><tr><th>ID</th><th>Email</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody>';
+                
+                result.users.forEach(user => {
+                    const status = user.active ? 'Active' : 'Inactive';
+                    const statusClass = user.active ? 'status-available' : 'status-unavailable';
+                    html += `
+                        <tr>
+                            <td>${user.id}</td>
+                            <td>${escapeHtml(user.email)}</td>
+                            <td>${user.role}</td>
+                            <td><span class="status-badge ${statusClass}">${status}</span></td>
+                            <td>
+                                ${user.active ? 
+                                    `<button class="btn btn-warning btn-sm" onclick="manageUser(${user.id}, 'deactivate')">
+                                        <i class="fas fa-ban"></i> Deactivate
+                                    </button>` :
+                                    `<button class="btn btn-success btn-sm" onclick="manageUser(${user.id}, 'activate')">
+                                        <i class="fas fa-check"></i> Activate
+                                    </button>`
+                                }
+                            </td>
+                        </tr>
+                    `;
+                });
+                html += '</tbody></table></div>';
+                $('#usersList').html(html);
+            } else {
+                $('#usersList').html('<div class="alert alert-info">No users found</div>');
+            }
+        } catch (error) {
+            console.error('Failed to load users:', error);
+        }
+    }
+
+    async function manageUser(userId, action) {
+        try {
+            const response = await fetch('/api/admin/users/manage', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_id: userId, action: action })
+            });
+            
+            const result = await response.json();
+            if (result.success) {
+                showAlert('success', result.message);
+                loadUsers();
+            }
+        } catch (error) {
+            showAlert('danger', 'Failed to manage user');
+        }
+    }
+
+    async function loadBookings() {
+        try {
+            const response = await fetch('/api/admin/bookings');
+            const result = await response.json();
+            
+            if (result.success && result.bookings.length > 0) {
+                let html = '<div class="table-responsive"><table class="table table-striped">';
+                html += '<thead><tr><th>ID</th><th>User</th><th>Property</th><th>Date</th><th>Status</th></tr></thead><tbody>';
+                
+                result.bookings.forEach(booking => {
+                    html += `
+                        <tr>
+                            <td>${booking.id}</td>
+                            <td>${escapeHtml(booking.user_email)}</td>
+                            <td>${escapeHtml(booking.property_title)}</td>
+                            <td>${booking.scheduled_date}</td>
+                            <td>${booking.status}</td>
+                        </tr>
+                    `;
+                });
+                html += '</tbody></table></div>';
+                $('#bookingsList').html(html);
+            } else {
+                $('#bookingsList').html('<div class="alert alert-info">No bookings found</div>');
+            }
+        } catch (error) {
+            console.error('Failed to load bookings:', error);
+        }
+    }
+
+    function showAlert(type, message) {
+        $('#alertMessage').html(`
+            <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        `);
+        setTimeout(() => $('.alert').fadeOut(), 3000);
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    $(document).ready(function() {
+        loadProperties();
+        loadUsers();
+        loadBookings();
+    });
+    </script>
+</body>
+</html>
